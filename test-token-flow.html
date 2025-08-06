@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Token Flow Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button { margin: 5px; padding: 10px 15px; cursor: pointer; }
+        pre { background-color: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>Token Flow Test</h1>
+    
+    <div class="test-section info">
+        <h3>Step 1: Test Login</h3>
+        <button onclick="testLogin()">Test Login</button>
+        <div id="loginResult"></div>
+    </div>
+
+    <div class="test-section info">
+        <h3>Step 2: Test Authenticated Request</h3>
+        <button onclick="testAuthenticatedRequest()">Test Products API</button>
+        <div id="apiResult"></div>
+    </div>
+
+    <div class="test-section info">
+        <h3>Step 3: Check Token Storage</h3>
+        <button onclick="checkTokenStorage()">Check Token</button>
+        <div id="tokenResult"></div>
+    </div>
+
+    <script>
+        let storedToken = null;
+
+        async function testLogin() {
+            const resultDiv = document.getElementById('loginResult');
+            resultDiv.innerHTML = '<p>Testing login...</p>';
+            
+            try {
+                const response = await fetch('http://localhost:3001/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'test@example.com',
+                        password: 'TestPass123'
+                    })
+                });
+                
+                const data = await response.json();
+                console.log('Login response:', data);
+                
+                if (response.ok && data.success && data.data.token) {
+                    storedToken = data.data.token;
+                    localStorage.setItem('token', data.data.token);
+                    localStorage.setItem('refreshToken', data.data.refreshToken);
+                    
+                    resultDiv.className = 'test-section success';
+                    resultDiv.innerHTML = `
+                        <h4>✅ Login Successful!</h4>
+                        <p><strong>User:</strong> ${data.data.user.firstName} ${data.data.user.lastName}</p>
+                        <p><strong>Token:</strong> ${data.data.token.substring(0, 50)}...</p>
+                        <p><strong>Token stored in localStorage:</strong> ✅</p>
+                    `;
+                } else {
+                    resultDiv.className = 'test-section error';
+                    resultDiv.innerHTML = `
+                        <h4>❌ Login Failed!</h4>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.className = 'test-section error';
+                resultDiv.innerHTML = `
+                    <h4>❌ Login Error!</h4>
+                    <p>${error.message}</p>
+                `;
+            }
+        }
+
+        async function testAuthenticatedRequest() {
+            const resultDiv = document.getElementById('apiResult');
+            resultDiv.innerHTML = '<p>Testing authenticated request...</p>';
+            
+            const token = localStorage.getItem('token') || storedToken;
+            
+            if (!token) {
+                resultDiv.className = 'test-section error';
+                resultDiv.innerHTML = '<h4>❌ No token available!</h4><p>Please login first.</p>';
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:3001/api/products?page=1&limit=5', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                console.log('API response:', data);
+                
+                if (response.ok) {
+                    resultDiv.className = 'test-section success';
+                    resultDiv.innerHTML = `
+                        <h4>✅ Authenticated Request Successful!</h4>
+                        <p><strong>Status:</strong> ${response.status}</p>
+                        <p><strong>Products count:</strong> ${data.data?.products?.length || 0}</p>
+                        <p><strong>Total count:</strong> ${data.data?.pagination?.totalCount || 0}</p>
+                    `;
+                } else {
+                    resultDiv.className = 'test-section error';
+                    resultDiv.innerHTML = `
+                        <h4>❌ Authenticated Request Failed!</h4>
+                        <p><strong>Status:</strong> ${response.status}</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.className = 'test-section error';
+                resultDiv.innerHTML = `
+                    <h4>❌ API Request Error!</h4>
+                    <p>${error.message}</p>
+                `;
+            }
+        }
+
+        function checkTokenStorage() {
+            const resultDiv = document.getElementById('tokenResult');
+            const token = localStorage.getItem('token');
+            const refreshToken = localStorage.getItem('refreshToken');
+            
+            if (token) {
+                resultDiv.className = 'test-section success';
+                resultDiv.innerHTML = `
+                    <h4>✅ Token Storage Check</h4>
+                    <p><strong>Token exists:</strong> ✅</p>
+                    <p><strong>Token value:</strong> ${token.substring(0, 50)}...</p>
+                    <p><strong>Refresh token exists:</strong> ${refreshToken ? '✅' : '❌'}</p>
+                    <p><strong>Token length:</strong> ${token.length} characters</p>
+                `;
+            } else {
+                resultDiv.className = 'test-section error';
+                resultDiv.innerHTML = `
+                    <h4>❌ No Token Found</h4>
+                    <p>No token found in localStorage. Please login first.</p>
+                `;
+            }
+        }
+    </script>
+</body>
+</html> 
